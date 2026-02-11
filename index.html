@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PathFlow • Localizador de Pastas e Arquivos</title>
+  <meta name="description" content="Visualize a estrutura de pastas e arquivos em formato de fluxograma, com busca e destaque de caminhos." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- Cytoscape (grafo/fluxograma) -->
+  <script src="https://unpkg.com/cytoscape@3.27.0/dist/cytoscape.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">PF</div>
+      <div>
+        <div class="brand-title">PathFlow</div>
+        <div class="brand-sub">Fluxograma de caminhos • busca instantânea</div>
+      </div>
+    </div>
+
+    <div class="searchWrap" role="search">
+      <svg class="searchIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 18a8 8 0 1 1 5.293-14.001A8 8 0 0 1 10 18Zm0-2a6 6 0 1 0-4.243-10.243A6 6 0 0 0 10 16Zm9.707 5.121-5.03-5.03 1.414-1.414 5.03 5.03-1.414 1.414Z"/></svg>
+      <input id="search" class="search" placeholder="Pesquisar arquivo ou pasta… (ex: relatorio, .xlsx, src, """"""""2026"""""""")" autocomplete="off" />
+      <button id="clearSearch" class="ghost" title="Limpar">Limpar</button>
+    </div>
+
+    <div class="actions">
+      <button id="pickDir" class="btn">Selecionar pasta</button>
+      <button id="uploadDirBtn" class="btn secondary">Upload de pasta</button>
+      <input id="uploadDir" type="file" webkitdirectory directory multiple hidden />
+      <button id="fit" class="iconBtn" title="Ajustar na tela">⤢</button>
+      <button id="toggleOrient" class="iconBtn" title="Alternar orientação">⇅</button>
+      <button id="exportPng" class="iconBtn" title="Exportar PNG">⬇</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="canvas">
+      <div class="hint" id="hint">
+        <h1>Encontre qualquer coisa <span class="grad">pelo caminho</span>.</h1>
+        <p>
+          Selecione uma <b>pasta</b> e visualize tudo como um <b>fluxograma</b>.
+          Depois, use a busca para destacar arquivos e pastas e ver o <b>caminho completo</b>.
+        </p>
+
+        <div class="callouts">
+          <div class="callout">
+            <div class="tag">Privacidade</div>
+            <div class="txt">Nada é enviado para servidor. A leitura é local no seu navegador.</div>
+          </div>
+          <div class="callout">
+            <div class="tag">Limite do navegador</div>
+            <div class="txt">O caminho exibido é relativo à pasta selecionada (o navegador não revela o caminho absoluto do PC).</div>
+          </div>
+        </div>
+
+        <div class="cta">
+          <button class="btn big" id="pickDir2">Selecionar pasta (recomendado)</button>
+          <button class="btn big secondary" id="uploadDirBtn2">Upload de pasta (fallback)</button>
+        </div>
+      </div>
+
+      <div id="cy" class="cy" aria-label="Visualização de fluxograma"></div>
+
+      <div class="statusbar">
+        <div class="status">
+          <span class="dot" id="dot"></span>
+          <span id="statusText">Aguardando seleção de pasta…</span>
+        </div>
+        <div class="status" id="counts"></div>
+      </div>
+
+      <div class="results" id="results" hidden>
+        <div class="resultsHead">
+          <div><b id="resultsTitle">Resultados</b><span id="resultsMeta" class="meta"></span></div>
+          <button id="closeResults" class="ghost">Fechar</button>
+        </div>
+        <div id="resultsList" class="resultsList"></div>
+      </div>
+    </section>
+
+    <aside class="side" id="side">
+      <div class="sideHead">
+        <div>
+          <div class="sideTitle">Detalhes</div>
+          <div class="sideSub">Clique em um nó para ver o caminho.</div>
+        </div>
+        <button id="collapse" class="iconBtn" title="Recolher">›</button>
+      </div>
+
+      <div class="card" id="detailsEmpty">
+        <div class="empty">
+          <div class="emptyIcon">⌁</div>
+          <div>
+            <div class="emptyTitle">Nada selecionado</div>
+            <div class="emptyTxt">Selecione uma pasta, depois clique em um arquivo/pasta no fluxograma.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="details" hidden>
+        <div class="kv">
+          <div class="k">Tipo</div>
+          <div class="v" id="dType"></div>
+        </div>
+        <div class="kv">
+          <div class="k">Nome</div>
+          <div class="v" id="dName"></div>
+        </div>
+        <div class="kv">
+          <div class="k">Caminho</div>
+          <div class="v code" id="dPath"></div>
+        </div>
+        <div class="kv" id="sizeRow" hidden>
+          <div class="k">Tamanho</div>
+          <div class="v" id="dSize"></div>
+        </div>
+
+        <div class="row">
+          <button class="btn secondary" id="showPath">Destacar caminho</button>
+          <button class="btn" id="copyPath">Copiar caminho</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cardTitle">Dicas rápidas</div>
+        <ul class="tips">
+          <li><b>Busca</b>: digite parte do nome (ou extensão: <span class="pill">.pdf</span>).</li>
+          <li><b>Zoom</b>: roda do mouse. Arraste para mover.</li>
+          <li><b>Atalhos</b>: <span class="pill">Ctrl</span>+<span class="pill">F</span> foca a busca • <span class="pill">Esc</span> limpa destaque.</li>
+        </ul>
+      </div>
+
+      <footer class="foot">
+        <span>Feito para localizar caminhos com rapidez.</span>
+        <a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_Access_API" target="_blank" rel="noreferrer">Sobre File System Access API</a>
+      </footer>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
